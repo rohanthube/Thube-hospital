@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dr. [Your Name] — Mini Hospital Lakhmapur 3D</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0f1a;font-family:'Segoe UI',sans-serif;overflow:hidden;user-select:none}
+#c{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none}
+
+/* Top bar */
+#topbar{position:absolute;top:0;left:0;right:0;background:linear-gradient(to bottom,rgba(10,15,26,0.95),transparent);padding:14px 20px;display:flex;justify-content:space-between;align-items:center}
+#topbar h1{color:#fff;font-size:15px;font-weight:700;letter-spacing:1.5px}
+#topbar p{color:#5eead4;font-size:11px;margin-top:2px;letter-spacing:1px}
+#mode-badge{background:rgba(13,148,136,0.25);border:1px solid #0d9488;color:#5eead4;padding:4px 14px;border-radius:20px;font-size:11px;letter-spacing:1px}
+
+/* Room label that appears when near */
+#room-hud{position:absolute;top:50%;left:50%;transform:translate(-50%,-180px);text-align:center;transition:opacity 0.3s;opacity:0}
+#room-hud h2{color:#fff;font-size:22px;font-weight:700;text-shadow:0 2px 10px rgba(0,0,0,0.8)}
+#room-hud p{color:#94a3b8;font-size:13px;margin-top:4px}
+
+/* Crosshair */
+#crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:16px;height:16px;opacity:0.6}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:#fff}
+#crosshair::before{width:2px;height:16px;left:7px;top:0}
+#crosshair::after{width:16px;height:2px;left:0;top:7px}
+
+/* Bottom controls */
+#controls{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top,rgba(10,15,26,0.98),transparent);padding:16px 20px 20px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;pointer-events:all}
+.btn{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.13);color:#e2e8f0;padding:8px 16px;border-radius:20px;font-size:12px;cursor:pointer;transition:all 0.2s;letter-spacing:.5px}
+.btn:hover,.btn.active{background:#0d9488;border-color:#0d9488;color:#fff}
+.btn.warn{background:rgba(220,38,38,0.2);border-color:#dc2626;color:#fca5a5}
+.btn.warn:hover{background:#dc2626;color:#fff}
+
+/* Left info panel */
+#infopanel{position:absolute;top:80px;left:16px;background:rgba(10,15,26,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;width:220px;transition:all 0.3s}
+#infopanel h3{color:#f59e0b;font-size:13px;font-weight:700;margin-bottom:6px}
+#infopanel p{color:#94a3b8;font-size:11px;line-height:1.7}
+.tag{display:inline-block;background:rgba(13,148,136,0.2);border:1px solid #0d9488;color:#5eead4;font-size:9px;padding:2px 8px;border-radius:10px;margin-top:6px;letter-spacing:.5px}
+
+/* Legend */
+#legend{position:absolute;top:80px;right:16px;background:rgba(10,15,26,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;width:190px}
+#legend h3{color:#5eead4;font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px}
+.li{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.ld{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+.ll{font-size:11px;color:#cbd5e1}
+
+/* Mini-map */
+#minimap{position:absolute;bottom:90px;right:16px;width:140px;height:140px;background:rgba(10,15,26,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px}
+#minimap canvas{width:100%;height:100%;border-radius:6px}
+
+/* WASD hint */
+#wasd{position:absolute;bottom:90px;left:16px;background:rgba(10,15,26,0.85);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center}
+#wasd p{color:#475569;font-size:10px;letter-spacing:.5px;margin-bottom:6px}
+.keys{display:flex;flex-direction:column;align-items:center;gap:3px}
+.krow{display:flex;gap:3px}
+.key{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#94a3b8;width:24px;height:24px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+
+/* Pointer lock overlay */
+#lockoverlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;cursor:pointer}
+#lockoverlay h2{color:#fff;font-size:28px;font-weight:700;margin-bottom:10px}
+#lockoverlay p{color:#94a3b8;font-size:14px;margin-bottom:6px}
+#lockoverlay .hint{color:#5eead4;font-size:12px;margin-top:20px;letter-spacing:1px}
+#lockoverlay .logo{font-size:60px;margin-bottom:20px}
+.enter-btn{margin-top:24px;background:#0d9488;border:none;color:#fff;padding:14px 40px;border-radius:30px;font-size:16px;font-weight:700;cursor:pointer;letter-spacing:1px;transition:all 0.2s}
+.enter-btn:hover{background:#0f766e;transform:scale(1.03)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="topbar">
+    <div>
+      <h1>🏥 DR. [YOUR NAME] HOSPITAL — LAKHMAPUR</h1>
+      <p>Dindori Taluka, Nashik District · Maharashtra</p>
+    </div>
+    <span id="mode-badge">ORBIT MODE</span>
+  </div>
+
+  <div id="room-hud">
+    <h2 id="rname"></h2>
+    <p id="rdesc"></p>
+  </div>
+
+  <div id="crosshair" style="display:none"></div>
+
+  <div id="infopanel">
+    <h3 id="iname">Welcome</h3>
+    <p id="idesc">Use WASD to walk inside • Mouse to look • Click to enter walk mode • Orbit mode: drag to rotate</p>
+    <span class="tag" id="itag">LAKHMAPUR, DINDORI</span>
+  </div>
+
+  <div id="legend">
+    <h3>Room Legend</h3>
+    <div class="li"><div class="ld" style="background:#0d9488"></div><span class="ll">Reception</span></div>
+    <div class="li"><div class="ld" style="background:#16a34a"></div><span class="ll">Pharmacy</span></div>
+    <div class="li"><div class="ld" style="background:#2563eb"></div><span class="ll">OPD Room</span></div>
+    <div class="li"><div class="ld" style="background:#7c3aed"></div><span class="ll">Procedure Room</span></div>
+    <div class="li"><div class="ld" style="background:#0891b2"></div><span class="ll">USG / Scan</span></div>
+    <div class="li"><div class="ld" style="background:#d97706"></div><span class="ll">Pathology Lab</span></div>
+    <div class="li"><div class="ld" style="background:#dc2626"></div><span class="ll">Waiting Area</span></div>
+    <div class="li"><div class="ld" style="background:#059669"></div><span class="ll">IPD Ward</span></div>
+    <div class="li"><div class="ld" style="background:#9333ea"></div><span class="ll">Nursing Station</span></div>
+    <div class="li"><div class="ld" style="background:#64748b"></div><span class="ll">Toilets / Staff</span></div>
+  </div>
+
+  <div id="wasd">
+    <p>WALK CONTROLS</p>
+    <div class="keys">
+      <div class="krow"><div class="key">W</div></div>
+      <div class="krow"><div class="key">A</div><div class="key">S</div><div class="key">D</div></div>
+    </div>
+    <p style="margin-top:8px">Mouse = Look</p>
+    <p>E = Enter/Exit Walk</p>
+  </div>
+
+  <div id="controls">
+    <button class="btn active" onclick="setOrbit()">🔄 Orbit</button>
+    <button class="btn" onclick="enterWalk()">🚶 Walk Inside</button>
+    <button class="btn" onclick="viewFront()">🏥 Front View</button>
+    <button class="btn" onclick="viewTop()">🗺️ Top View</button>
+    <button class="btn" onclick="viewInside()">🏠 Inside View</button>
+    <button class="btn" onclick="toggle1F()">🏢 Toggle 1st Floor</button>
+    <button class="btn" onclick="viewNight()">🌙 Night Mode</button>
+  </div>
+</div>
+
+<div id="lockoverlay" onclick="enterWalk()">
+  <div class="logo">🏥</div>
+  <h2>Dr. [Your Name] Hospital</h2>
+  <p style="color:#5eead4;font-size:16px">Lakhmapur, Dindori — Nashik</p>
+  <p style="margin-top:16px">Complete 3D Walkthrough Model</p>
+  <p>Ground Floor + First Floor · Full Interiors</p>
+  <button class="enter-btn" onclick="event.stopPropagation();document.getElementById('lockoverlay').style.display='none'">
+    👁️ Explore in Orbit Mode
+  </button>
+  <p class="hint">Click "Walk Inside" to enter first-person mode</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════
+//  SCENE SETUP
+// ═══════════════════════════════════════════════════
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 40, 90);
+
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.05, 200);
+camera.position.set(20, 16, 26);
+camera.lookAt(0,3,0);
+
+// ── Lighting ──
+const amb = new THREE.AmbientLight(0xfff8f0, 0.5);
+scene.add(amb);
+
+const sun = new THREE.DirectionalLight(0xfff5dd, 1.4);
+sun.position.set(25,35,20);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left = -25; sun.shadow.camera.right = 25;
+sun.shadow.camera.top = 25;   sun.shadow.camera.bottom = -25;
+sun.shadow.camera.near = 1;   sun.shadow.camera.far = 100;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0xc8e0ff, 0.4);
+fill.position.set(-15,10,-15);
+scene.add(fill);
+
+// Interior point lights (will be added per room)
+const iLights = [];
+function addRoomLight(x,y,z,color=0xfff8e0,intensity=0.8,dist=8){
+  const l = new THREE.PointLight(color,intensity,dist);
+  l.position.set(x,y,z); scene.add(l); iLights.push(l);
+}
+
+// ═══════════════════════════════════════════════════
+//  MATERIALS
+// ═══════════════════════════════════════════════════
+const M = {
+  wall:     new THREE.MeshLambertMaterial({color:0xf5f5f0}),
+  wallIn:   new THREE.MeshLambertMaterial({color:0xfafaf7}),
+  floor:    new THREE.MeshLambertMaterial({color:0xe8edf2}),
+  floorIn:  new THREE.MeshLambertMaterial({color:0xdce6ed}),
+  ceiling:  new THREE.MeshLambertMaterial({color:0xfafafa}),
+  ground:   new THREE.MeshLambertMaterial({color:0x3a5c2a}),
+  road:     new THREE.MeshLambertMaterial({color:0x2d3748}),
+  roof:     new THREE.MeshLambertMaterial({color:0x1a3358}),
+  roofTop:  new THREE.MeshLambertMaterial({color:0x0f2340}),
+  glass:    new THREE.MeshLambertMaterial({color:0x93c5fd,transparent:true,opacity:0.35}),
+  door:     new THREE.MeshLambertMaterial({color:0x7c5c2a}),
+  doorFrame:new THREE.MeshLambertMaterial({color:0x5a3e1a}),
+  metal:    new THREE.MeshLambertMaterial({color:0x9ca3af}),
+  white:    new THREE.MeshLambertMaterial({color:0xffffff}),
+  red:      new THREE.MeshLambertMaterial({color:0xdc2626}),
+  blue:     new THREE.MeshLambertMaterial({color:0x2563eb}),
+  teal:     new THREE.MeshLambertMaterial({color:0x0d9488}),
+  green:    new THREE.MeshLambertMaterial({color:0x16a34a}),
+  yellow:   new THREE.MeshLambertMaterial({color:0xfbbf24}),
+  orange:   new THREE.MeshLambertMaterial({color:0xf97316}),
+  purple:   new THREE.MeshLambertMaterial({color:0x7c3aed}),
+  cyan:     new THREE.MeshLambertMaterial({color:0x0891b2}),
+  brown:    new THREE.MeshLambertMaterial({color:0x92400e}),
+  darkBlue: new THREE.MeshLambertMaterial({color:0x1e3a5f}),
+  gray:     new THREE.MeshLambertMaterial({color:0x64748b}),
+  lightGray:new THREE.MeshLambertMaterial({color:0xd1d5db}),
+  signBlue: new THREE.MeshLambertMaterial({color:0x1d4ed8}),
+  cream:    new THREE.MeshLambertMaterial({color:0xfef3c7}),
+  boundary: new THREE.MeshLambertMaterial({color:0xc4a265}),
+};
+
+// ═══════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════
+function box(w,h,d,mat,x,y,z,rx=0,ry=0,rz=0){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y+h/2,z);
+  m.rotation.set(rx,ry,rz);
+  m.castShadow=true; m.receiveShadow=true;
+  scene.add(m); return m;
+}
+function cyl(rt,rb,h,seg,mat,x,y,z){
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);
+  m.position.set(x,y+h/2,z);
+  m.castShadow=true; scene.add(m); return m;
+}
+function sphere(r,mat,x,y,z){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r,10,10),mat);
+  m.position.set(x,y,z); m.castShadow=true; scene.add(m); return m;
+}
+
+// Floating text label using sprite
+function makeLabel(text, x, y, z, color='#ffffff', size=64){
+  const cv = document.createElement('canvas');
+  cv.width=512; cv.height=100;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle='rgba(0,0,0,0)';
+  ctx.fillRect(0,0,512,100);
+  ctx.fillStyle=color;
+  ctx.font=`bold ${size}px Arial`;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  // Shadow for readability
+  ctx.shadowColor='rgba(0,0,0,0.9)';
+  ctx.shadowBlur=8;
+  ctx.fillText(text,256,50);
+  const tex = new THREE.CanvasTexture(cv);
+  const mat = new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.set(x,y,z);
+  sprite.scale.set(4,0.8,1);
+  scene.add(sprite);
+  return sprite;
+}
+
+function makeSmallLabel(text, x, y, z, color='#ffffff'){
+  const cv = document.createElement('canvas');
+  cv.width=512; cv.height=80;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle='rgba(0,0,0,0.65)';
+  ctx.roundRect(4,4,504,72,12);
+  ctx.fill();
+  ctx.fillStyle=color;
+  ctx.font='bold 48px Arial';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText(text,256,40);
+  const tex = new THREE.CanvasTexture(cv);
+  const mat = new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.set(x,y,z);
+  sprite.scale.set(3,0.48,1);
+  scene.add(sprite);
+  return sprite;
+}
+
+const clickables = [];
+const roomData = {};
+
+function roomBox(w,h,d,key,name,desc,tag,mat,x,y,z){
+  const m = box(w,h,d,mat,x,y,z);
+  m.userData={key,name};
+  roomData[key]={name,desc,tag};
+  clickables.push(m);
+  return m;
+}
+
+// ═══════════════════════════════════════════════════
+//  GROUND & SURROUNDINGS
+// ═══════════════════════════════════════════════════
+// Ground
+const gnd = new THREE.Mesh(new THREE.PlaneGeometry(100,100), M.ground);
+gnd.rotation.x=-Math.PI/2; gnd.receiveShadow=true; scene.add(gnd);
+
+// Road in front (Lakhmapur road)
+const rd = new THREE.Mesh(new THREE.PlaneGeometry(100,7), M.road);
+rd.rotation.x=-Math.PI/2; rd.position.set(0,0.01,15); rd.receiveShadow=true; scene.add(rd);
+
+// Road divider lines
+for(let i=-40;i<40;i+=6){
+  box(3.5,0.02,0.25,M.yellow,i,0.02,15,0,0,0);
+}
+
+// Footpath
+const path1 = new THREE.Mesh(new THREE.PlaneGeometry(100,1.5),new THREE.MeshLambertMaterial({color:0xb0bec5}));
+path1.rotation.x=-Math.PI/2; path1.position.set(0,0.02,11.25); scene.add(path1);
+
+// Compound boundary walls
+function boundaryWall(x,y,z,w,h,d){ box(w,h,d,M.boundary,x,y,z); }
+boundaryWall(0,0,-11,18.5,1.4,0.3);   // back
+boundaryWall(-9.1,0,0,0.3,1.4,22);    // left
+boundaryWall(9.1,0,0,0.3,1.4,22);     // right
+// Front boundary with gate opening
+boundaryWall(-5.5,0,11,7.5,1.4,0.3);  // left of gate
+boundaryWall(5.5,0,11,7.5,1.4,0.3);   // right of gate
+
+// Gate pillars
+box(0.7,2.8,0.7,M.boundary,-3.2,0,11);
+box(0.7,2.8,0.7,M.boundary,3.2,0,11);
+// Gate arch
+box(7,0.4,0.4,M.boundary,0,2.8,11);
+// Hospital name on gate
+makeLabel('🏥 DR. [YOUR NAME] HOSPITAL','0',3.6,11,'#ffffff',52);
+
+// Compound floor (concrete)
+const compound = new THREE.Mesh(new THREE.PlaneGeometry(18,22),new THREE.MeshLambertMaterial({color:0x8a9ba8}));
+compound.rotation.x=-Math.PI/2; compound.position.set(0,0.02,0); scene.add(compound);
+
+// Driveway path to entrance
+const driveway = new THREE.Mesh(new THREE.PlaneGeometry(5,4),new THREE.MeshLambertMaterial({color:0x6b7a8a}));
+driveway.rotation.x=-Math.PI/2; driveway.position.set(0,0.03,8.5); scene.add(driveway);
+
+// Parking bays
+const parkfloor = new THREE.Mesh(new THREE.PlaneGeometry(16,4.5),new THREE.MeshLambertMaterial({color:0x5a6878}));
+parkfloor.rotation.x=-Math.PI/2; parkfloor.position.set(0,0.03,6); scene.add(parkfloor);
+makeLabel('PARKING','0',0.1,8.5,'#ffffff',42);
+
+// Parking lines
+for(let i=-6;i<=6;i+=3){
+  box(0.1,0.02,4.5,M.white,i,0.04,6);
+}
+
+// Outdoor waiting benches
+function bench(x,z){
+  box(2,0.1,0.45,M.brown,x,0.35,z);
+  box(1.9,0.08,0.08,M.brown,x,0.85,z-0.18);
+  box(0.08,0.35,0.4,M.brown,x-0.9,0,z);
+  box(0.08,0.35,0.4,M.brown,x+0.9,0,z);
+}
+bench(-6,8.5); bench(6,8.5); bench(-6,6.5); bench(6,6.5);
+
+// Ambulance parking sign
+box(0.1,1.8,0.1,M.red,-7.5,0,7);
+box(1,0.6,0.1,M.red,-7.5,1.8,7);
+makeLabel('🚑 AMBULANCE','-7.5',2.6,7,'#ffffff',40);
+
+// Trees around compound
+function tree(x,z,h=4){
+  cyl(0.12,0.18,h*0.45,8,M.brown,x,0,z);
+  sphere(h*0.32,new THREE.MeshLambertMaterial({color:0x2d6a2d}),x,h*0.55,z);
+  sphere(h*0.22,new THREE.MeshLambertMaterial({color:0x3a8a3a}),x+0.4,h*0.48,z);
+  sphere(h*0.22,new THREE.MeshLambertMaterial({color:0x3a8a3a}),x-0.4,h*0.48,z);
+}
+tree(-8,2); tree(-8,-3); tree(-8,-8);
+tree(8,2);  tree(8,-3);  tree(8,-8);
+tree(-5,-10); tree(0,-10); tree(5,-10);
+
+// Flower beds
+function flowerBed(x,z){
+  box(2,0.15,1,new THREE.MeshLambertMaterial({color:0x5c7a3e}),x,0,z);
+  for(let i=0;i<5;i++){
+    const fc=new THREE.MeshLambertMaterial({color:[0xff6b6b,0xff9f43,0xffd93d,0x6c5ce7,0xff7675][i]});
+    cyl(0.06,0.06,0.4,6,M.green,x-0.8+i*0.4,0.15,z);
+    sphere(0.12,fc,x-0.8+i*0.4,0.7,z);
+  }
+}
+flowerBed(-6.5,10.5); flowerBed(6.5,10.5);
+flowerBed(-6.5,9);    flowerBed(6.5,9);
+
+// Water tank on roof
+function waterTank(x,y,z){
+  cyl(0.5,0.5,0.1,12,M.gray,x,y,z);
+  cyl(0.45,0.45,1.2,12,M.lightGray,x,y+0.1,z);
+  box(0.1,1.2,0.1,M.metal,x,y+0.1,z+0.42);
+  box(0.1,1.2,0.1,M.metal,x,y+0.1,z-0.42);
+}
+
+// Solar panels on boundary wall
+box(1.5,0.06,0.8,new THREE.MeshLambertMaterial({color:0x1a237e}),7,1.4,0,0,-0.3,0);
+box(1.5,0.06,0.8,new THREE.MeshLambertMaterial({color:0x1a237e}),-7,1.4,0,0,0.3,0);
+
+// ═══════════════════════════════════════════════════
+//  BUILDING — GROUND FLOOR
+// ═══════════════════════════════════════════════════
+// Building overall: 16m wide, 18m deep (x: -8 to 8, z: -10 to 8)
+// Ground floor height: 3.4m
+
+const GFY=0, GFH=3.4, FF=0.25; // floor thickness
+
+// ── Base floor slab ──
+box(16,FF,18,M.floor,0,GFY,-1);
+
+// ══ EXTERIOR WALLS (Ground Floor) ══
+// Front wall with windows and main entrance
+box(5,GFH,0.25,M.wall,-5.25,GFY,8);   // front left
+box(5,GFH,0.25,M.wall,5.25,GFY,8);    // front right
+// Window spaces left open (handled by glass panels)
+box(16,0.6,0.25,M.wall,0,GFY+GFH-0.6,8);  // front top beam
+box(16,0.9,0.25,M.wall,0,GFY,8);           // front bottom sill
+
+// Back wall
+box(16,GFH,0.25,M.wall,0,GFY,-10);
+
+// Left outer wall
+box(0.25,GFH,18,M.wall,-8,GFY,-1);
+
+// Right outer wall
+box(0.25,GFH,18,M.wall,8,GFY,-1);
+
+// ── Interior walls (Ground Floor) ──
+// Longitudinal divider (front-back)
+box(0.2,GFH,8,M.wall,-1.9,GFY,4);     // left section divider partial
+box(0.2,GFH,4,M.wall,2,GFY,-2);       // right section back
+
+// Cross walls
+box(14,GFH,0.2,M.wall,0,GFY,2);       // main cross wall mid
+box(14,GFH,0.2,M.wall,0,GFY,-4);      // back section divider
+box(7,GFH,0.2,M.wall,-0.5,GFY,5);     // reception/waiting divider
+
+// Room partition walls
+box(0.2,GFH,3,M.wall,-1,GFY,-1.5);    // USG/Lab divider
+box(6,GFH,0.2,M.wall,4,GFY,-2);       // lab back wall partial
+
+// ── Ceiling Ground Floor ──
+box(16,0.15,18,M.ceiling,0,GFY+GFH,-1);
+
+// ── Main Entrance ──
+// Door frame
+box(0.15,3,0.3,M.doorFrame,-0.75,GFY,8);
+box(0.15,3,0.3,M.doorFrame,0.75,GFY,8);
+box(1.7,0.2,0.3,M.doorFrame,0,GFY+2.9,8);
+// Door panels (double door)
+box(0.72,2.7,0.08,M.door,-0.37,GFY,8);
+box(0.72,2.7,0.08,M.door,0.37,GFY,8);
+// Door handle
+sphere(0.06,M.yellow,-0.04,GFY+1.3,8);
+sphere(0.06,M.yellow,0.04,GFY+1.3,8);
+
+// Emergency entrance (side)
+box(0.15,2.5,0.3,M.doorFrame,8,GFY,0.5);
+box(0.15,2.5,0.3,M.doorFrame,8,GFY,-0.5);
+box(1.1,0.2,0.3,M.doorFrame,8,GFY+2.4,0);
+box(0.95,2.2,0.08,M.red,8,GFY,0);
+makeLabel('EMERGENCY','9',1.5,0,'#dc2626',36);
+
+// ── Front Windows (Large Glass) ──
+// Reception window
+box(3.5,1.8,0.1,M.glass,-5,GFY+1.5,8);
+// Pharmacy window
+box(2.5,1.8,0.1,M.glass,5.5,GFY+1.5,8);
+// Waiting room window (side)
+box(0.1,1.6,2.5,M.glass,-8,GFY+1.5,6.5);
+
+// Side windows (left wall)
+box(0.1,1.4,1.6,M.glass,-8,GFY+1.5,0);
+box(0.1,1.4,1.6,M.glass,-8,GFY+1.5,-6);
+// Right wall windows
+box(0.1,1.4,1.6,M.glass,8,GFY+1.5,0);
+box(0.1,1.4,1.6,M.glass,8,GFY+1.5,-6);
+
+// ── Floor tiles (decorative) ──
+const tileM = new THREE.MeshLambertMaterial({color:0xd4dde8});
+for(let xi=-7;xi<8;xi+=2){ for(let zi=-9;zi<8;zi+=2){
+  box(1.9,0.02,1.9,tileM,xi+0.5,GFY+0.01,zi+0.5);
+}}
+
+// ══ ROOM: RECEPTION ══
+// Reception counter
+box(5.5,1.1,0.7,M.teal,-1.5,GFY,6);
+box(5.5,0.12,1,M.white,-1.5,GFY+1.1,6);
+// Counter top items
+box(0.5,0.3,0.3,M.blue,-3.5,GFY+1.22,6);  // computer monitor
+box(0.4,0.05,0.3,M.gray,-3.5,GFY+1.1,6.2); // keyboard
+box(0.08,0.15,0.1,M.black,-3.1,GFY+1.1,5.8); // phone
+// Token machine
+cyl(0.15,0.15,0.6,8,M.blue,-0.5,GFY+1.22,5.8);
+// Chairs behind counter (staff)
+function officeChair(x,z){
+  box(0.55,0.45,0.55,M.darkBlue,x,GFY+0.45,z);
+  box(0.5,0.6,0.08,M.darkBlue,x,GFY+0.6,z+0.24);
+  cyl(0.06,0.06,0.45,6,M.metal,x,GFY,z);
+}
+officeChair(-2.5,7); officeChair(-1,7); officeChair(0.5,7);
+// Waiting chairs (patient side)
+function waitChair(x,z,col=0x2563eb){
+  const cm=new THREE.MeshLambertMaterial({color:col});
+  box(0.5,0.4,0.45,cm,x,GFY+0.4,z);
+  box(0.45,0.55,0.08,cm,x,GFY+0.5,z+0.19);
+  box(0.08,0.4,0.08,M.gray,x-0.2,GFY,z-0.15);
+  box(0.08,0.4,0.08,M.gray,x+0.2,GFY,z-0.15);
+  box(0.08,0.4,0.08,M.gray,x-0.2,GFY,z+0.15);
+  box(0.08,0.4,0.08,M.gray,x+0.2,GFY,z+0.15);
+}
+
+// Reception room label
+makeLabel('RECEPTION','−2',GFH-0.5,5.5,'#5eead4');
+makeSmallLabel('🏥 Registration & Tokens','-2',GFH-1,5.5,'#5eead4');
+addRoomLight(-2,GFH-0.5,5.5,0xfff8e0,0.9,10);
+
+// ══ ROOM: PHARMACY ══
+box(1.8,GFH-0.5,0.25,M.green,5.5,GFY,5.2);  // pharmacy back shelf wall
+// Pharmacy shelves (medicine racks)
+function medShelf(x,z,ry=0){
+  box(2,2.4,0.3,M.lightGray,x,GFY,z);
+  for(let sh=0;sh<4;sh++){
+    box(1.9,0.05,0.28,M.white,x,GFY+0.5+sh*0.55,z);
+    // Medicine boxes on shelves
+    const colors=[0xff6b6b,0x74b9ff,0x55efc4,0xfdcb6e,0xa29bfe,0xfd79a8];
+    for(let b=0;b<8;b++){
+      box(0.18,0.2,0.2,new THREE.MeshLambertMaterial({color:colors[b%6]}),
+        x-0.7+b*0.2,GFY+0.6+sh*0.55,z);
+    }
+  }
+}
+medShelf(6.5,5.5); medShelf(6.5,3.5); medShelf(6.5,1.5);
+// Pharmacy counter
+box(3.5,1,0.6,M.green,5,GFY,7.2);
+box(3.5,0.1,0.8,M.white,5,GFY+1,7.2);
+// Computer at pharmacy
+box(0.45,0.28,0.25,M.blue,4.5,GFY+1.1,7.2);
+// Cash box
+box(0.35,0.2,0.25,M.gray,5.8,GFY+1.1,7.2);
+// Pharmacy window (serving hatch)
+box(1.5,0.8,0.1,M.glass,3.5,GFY+1.2,8);
+makeLabel('PHARMACY','5',GFH-0.5,4.5,'#16a34a');
+makeSmallLabel('💊 Medicines & Dispensing','5',GFH-1,4.5,'#16a34a');
+addRoomLight(5,GFH-0.5,4,'#fff8e0',0.8,8);
+
+// ══ ROOM: WAITING AREA ══
+// TV on wall
+box(1.5,0.9,0.08,M.darkBlue,-7,GFY+2.2,4.5);
+box(1.3,0.75,0.02,new THREE.MeshLambertMaterial({color:0x1a1a2e}),-7,GFY+2.2,4.5);
+makeLabel('📺','-7',GFY+2.2,4.35,'#5eead4',48);
+// Row of waiting chairs (connected)
+for(let i=0;i<4;i++) waitChair(-6.5+i*1.1,6,0x1d4ed8);
+for(let i=0;i<4;i++) waitChair(-6.5+i*1.1,4.8,0x1d4ed8);
+// Water cooler
+cyl(0.25,0.3,1,8,M.lightGray,-7.2,GFY,3);
+cyl(0.2,0.2,0.35,8,new THREE.MeshLambertMaterial({color:0x93c5fd}),-7.2,GFY+1,3);
+// Wall clock
+cyl(0.3,0.3,0.06,16,M.white,-7,GFY+2.8,2.1);
+// Notice board
+box(1.2,0.9,0.06,M.brown,-7,GFY+2,5.6);
+box(1.1,0.8,0.04,new THREE.MeshLambertMaterial({color:0xfef3c7}),-7,GFY+2,5.65);
+makeLabel('WAITING','−5.5',GFH-0.5,5.5,'#dc2626');
+makeSmallLabel('🪑 Patient Waiting Area','-5.5',GFH-1,5.5,'#fca5a5');
+addRoomLight(-5.5,GFH-0.5,5,0xfff5dd,0.8,8);
+
+// ══ ROOM: OPD CONSULTATION ══
+// Doctor's desk
+box(1.8,0.8,0.85,M.brown,-4,GFY,0.5);
+box(1.85,0.06,0.9,new THREE.MeshLambertMaterial({color:0x78350f}),-4,GFY+0.8,0.5);
+// Doctor's chair (high back)
+box(0.6,0.5,0.6,M.darkBlue,-4,GFY+0.45,-0.2);
+box(0.55,0.9,0.08,M.darkBlue,-4,GFY+0.65,-0.5);
+// Computer on desk
+box(0.5,0.35,0.25,M.blue,-3.5,GFY+0.8,0.2);
+box(0.45,0.3,0.03,new THREE.MeshLambertMaterial({color:0x0f172a}),-3.5,GFY+0.8,0.2);
+box(0.4,0.05,0.3,M.gray,-3.5,GFY+0.8,0.5);
+// Stethoscope on desk
+cyl(0.04,0.04,0.5,6,M.gray,-4.3,GFY+0.8,0.3,0,0,0);
+// BP machine on desk
+box(0.3,0.2,0.2,M.lightGray,-4.6,GFY+0.8,0.2);
+// Medicine samples drawer
+box(1.6,0.35,0.8,M.brown,-4,GFY+0.15,0.5);
+// Patient chairs (across desk)
+waitChair(-3.8,1.5,0x6b7280);
+waitChair(-4.8,1.5,0x6b7280);
+// Examination table
+box(1.8,0.6,0.7,new THREE.MeshLambertMaterial({color:0x1e40af}),-6.2,GFY,0.5);
+box(1.8,0.08,0.72,M.lightGray,-6.2,GFY+0.6,0.5);
+// Pillow on exam table
+box(0.55,0.1,0.35,M.white,-6.2,GFY+0.68,0.5);
+// Certificates on wall (frames)
+box(0.6,0.8,0.04,M.brown,-7.5,GFY+2.3,-4);
+box(0.55,0.75,0.02,M.cream,-7.5,GFY+2.3,-4);
+box(0.6,0.8,0.04,M.brown,-7.5,GFY+2.3,-5);
+box(0.55,0.75,0.02,M.cream,-7.5,GFY+2.3,-5);
+box(0.6,0.8,0.04,M.brown,-7.5,GFY+2.3,-6);
+box(0.55,0.75,0.02,M.cream,-7.5,GFY+2.3,-6);
+// Glucometer on desk
+box(0.15,0.08,0.1,M.blue,-4.8,GFY+0.82,0.7);
+// Waste bin
+cyl(0.15,0.18,0.35,8,M.green,-3.2,GFY,-0.3);
+// OPD door
+box(0.1,2.5,0.06,M.doorFrame,-1.9,GFY,2);
+box(0.9,2.4,0.06,M.door,-1.4,GFY,2);
+makeLabel('OPD','−4',GFH-0.5,0.5,'#2563eb');
+makeSmallLabel('🩺 Dr. [Your Name] MD Medicine','-4',GFH-1.0,0.5,'#93c5fd');
+addRoomLight(-4.5,GFH-0.5,0.5,0xfff8e0,1.0,9);
+addRoomLight(-6,GFH-0.5,0.5,0xfff8e0,0.7,6);
+
+// ══ ROOM: PROCEDURE / TREATMENT ══
+// Procedure beds (2 IV drip beds)
+function ipBed(x,z){
+  box(1.9,0.5,0.75,new THREE.MeshLambertMaterial({color:0x0d4f8c}),x,GFY,z);
+  box(1.9,0.08,0.77,M.white,x,GFY+0.5,z);
+  box(0.5,0.08,0.35,M.white,x-0.65,GFY+0.5,z);
+  box(0.08,1.9,0.08,M.metal,x+1.05,GFY,z+0.3);
+  // IV bag
+  box(0.18,0.28,0.08,new THREE.MeshLambertMaterial({color:0xbae6fd}),x+1.05,GFY+1.85,z+0.3);
+  // Tube
+  box(0.02,0.5,0.02,M.lightGray,x+1.05,GFY+1.55,z+0.3);
+}
+ipBed(3.5,0.5);
+ipBed(6.5,0.5);
+// Dressing table
+box(1.5,0.85,0.55,M.lightGray,5,GFY,-1.8);
+box(1.5,0.06,0.58,M.white,5,GFY+0.85,-1.8);
+// Autoclave sterilizer
+box(0.5,0.45,0.45,M.metal,6.5,GFY+0.85,-1.8);
+// Injection tray
+box(0.4,0.04,0.25,M.metal,3.5,GFY+0.86,-1.8);
+// Nebulizer machine
+box(0.3,0.35,0.2,M.white,4,GFY,-0.5);
+// Oxygen cylinder
+cyl(0.12,0.14,1.3,10,M.green,7.2,GFY,-1);
+box(0.08,0.06,0.08,M.metal,7.2,GFY+1.3,-1);
+// Emergency medicines cabinet
+box(0.8,1.8,0.4,M.white,7.2,GFY,-3.5);
+box(0.75,1.75,0.02,M.glass,7.2,GFY+0.9,-3.3);
+// Pulse oximeter
+box(0.14,0.08,0.09,M.yellow,3.3,GFY+0.87,-1.8);
+// Sharps disposal
+cyl(0.1,0.12,0.25,8,M.yellow,7.2,GFY+0.86,-1.8);
+// Door
+box(0.9,2.4,0.06,M.door,2,GFY+1.2,2);
+makeLabel('PROCEDURE ROOM','5',GFH-0.5,0.5,'#7c3aed');
+makeSmallLabel('💉 Treatment & IV Drips','5',GFH-1.0,0.5,'#c4b5fd');
+addRoomLight(5,GFH-0.5,0,0xfff8e0,0.9,10);
+
+// ══ ROOM: USG / SCAN ══
+// USG machine (large unit)
+box(0.7,1.2,0.5,M.lightGray,-4,-0.15+GFY,-7);
+box(0.55,0.38,0.12,new THREE.MeshLambertMaterial({color:0x0f172a}),-4,GFY+0.95,-7);
+// USG table
+box(1.9,0.55,0.65,new THREE.MeshLambertMaterial({color:0x1e3a5f}),-6,GFY,-7);
+box(1.9,0.06,0.67,M.white,-6,GFY+0.55,-7);
+// Pillow
+box(0.5,0.08,0.32,M.white,-6,GFY+0.61,-7);
+// Curtain rail
+box(2.2,0.06,0.06,M.metal,-5.9,GFY+2.8,-5.4);
+// Curtains (dark for scanning)
+box(1,GFH-0.8,0.04,new THREE.MeshLambertMaterial({color:0x1e293b,transparent:true,opacity:0.7}),-5.2,GFY+0.4,-5.4);
+box(1,GFH-0.8,0.04,new THREE.MeshLambertMaterial({color:0x1e293b,transparent:true,opacity:0.7}),-6.6,GFY+0.4,-5.4);
+// Stool for doctor
+cyl(0.2,0.2,0.05,10,M.darkBlue,-3,GFY+0.5,-6.8);
+cyl(0.04,0.04,0.5,6,M.metal,-3,GFY,-6.8);
+// PCPNDT notice
+box(0.6,0.4,0.04,M.red,-7.5,GFY+2.5,-5.5);
+box(0.55,0.35,0.02,M.white,-7.5,GFY+2.5,-5.5);
+// Gel bottle
+cyl(0.06,0.08,0.2,8,M.blue,-4.5,GFY+1.22,-7);
+// Wash basin (small)
+box(0.45,0.15,0.35,M.white,-7.2,GFY+0.9,-8.5);
+box(0.42,0.06,0.32,new THREE.MeshLambertMaterial({color:0x93c5fd}),-7.2,GFY+0.95,-8.5);
+makeLabel('USG / SCAN ROOM','−4',GFH-0.5,-7,'#0891b2');
+makeSmallLabel('🔬 Ultrasound Diagnostics','-4',GFH-1.0,-7,'#7dd3fc');
+addRoomLight(-4,GFH-0.5,-7,0xfff0e0,0.7,9);
+
+// ══ ROOM: PATHOLOGY LAB ══
+// Lab bench
+box(4,0.9,0.7,M.lightGray,4.5,GFY,-7);
+box(4,0.06,0.72,M.white,4.5,GFY+0.9,-7);
+// Microscope
+box(0.22,0.55,0.2,M.gray,3,GFY+0.9,-7);
+sphere(0.08,M.glass,3,GFY+1.45,-7);
+// Centrifuge
+cyl(0.2,0.2,0.3,12,M.lightGray,4,GFY+0.9,-7);
+// Test tube rack
+box(0.5,0.25,0.12,M.metal,5,GFY+0.9,-7);
+for(let ti=0;ti<5;ti++){
+  cyl(0.03,0.03,0.2,8,new THREE.MeshLambertMaterial({color:[0xff6b6b,0xffd93d,0x6c5ce7,0x55efc4,0xfd79a8][ti]}),4.75+ti*0.1,GFY+0.95,-7);
+}
+// Mini fridge (samples)
+box(0.5,0.8,0.5,M.lightGray,7,GFY,-8);
+box(0.48,0.06,0.48,new THREE.MeshLambertMaterial({color:0x93c5fd}),7,GFY+0.75,-8);
+// Computer
+box(0.45,0.32,0.25,M.blue,6.2,GFY+0.9,-7);
+box(0.04,0.12,0.08,M.gray,6.2,GFY+0.8,-7.1);
+// Waste containers
+cyl(0.1,0.12,0.3,8,M.red,7.5,GFY,-7);
+cyl(0.1,0.12,0.3,8,M.yellow,7.5,GFY,-6.5);
+// Lab stool
+cyl(0.18,0.18,0.06,10,M.gray,5.5,GFY+0.5,-6);
+cyl(0.04,0.04,0.5,6,M.metal,5.5,GFY,-6);
+// Reagent bottles on shelf
+box(2.5,0.5,0.25,M.gray,5,GFY+1.4,-7.8);
+for(let bi=0;bi<8;bi++){
+  cyl(0.06,0.07,0.3,8,new THREE.MeshLambertMaterial({color:[0xffd93d,0xff6b6b,0x6c5ce7,0x55efc4,0x74b9ff,0xfd79a8,0xffeaa7,0xa29bfe][bi]}),3.6+bi*0.32,GFY+1.55,-7.8);
+}
+makeLabel('PATHOLOGY LAB','4.5',GFH-0.5,-7,'#d97706');
+makeSmallLabel('🧪 Blood Tests & Reports','4.5',GFH-1.0,-7,'#fcd34d');
+addRoomLight(4.5,GFH-0.5,-7,0xfff8e0,0.8,8);
+
+// ══ TOILETS ══
+// Left (Female) toilet
+box(0.06,1.8,1.2,M.white,-7.7,GFY,-9);   // toilet bowl
+cyl(0.3,0.3,0.18,8,M.white,-7.5,GFY,-9);
+box(0.35,0.55,0.25,M.lightGray,-7.5,GFY+0.85,-8.2); // sink
+box(0.32,0.04,0.22,new THREE.MeshLambertMaterial({color:0x93c5fd}),-7.5,GFY+0.89,-8.2);
+box(0.04,0.3,0.04,M.metal,-7.5,GFY+0.85,-8.0);  // tap
+makeLabel('🚺 FEMALE','-7.2',GFH-0.5,-9,'#ec4899');
+
+// Right (Male) toilet
+box(0.06,1.8,1.2,M.white,7.7,GFY,-9);
+cyl(0.3,0.3,0.18,8,M.white,7.5,GFY,-9);
+box(0.35,0.55,0.25,M.lightGray,7.5,GFY+0.85,-8.2);
+box(0.32,0.04,0.22,new THREE.MeshLambertMaterial({color:0x93c5fd}),7.5,GFY+0.89,-8.2);
+box(0.04,0.3,0.04,M.metal,7.5,GFY+0.85,-8.0);
+makeLabel('🚹 MALE','7.2',GFH-0.5,-9,'#3b82f6');
+addRoomLight(-7.5,GFH-0.5,-9,0xfff8e0,0.5,4);
+addRoomLight(7.5,GFH-0.5,-9,0xfff8e0,0.5,4);
+
+// ═══════════════════════════════════════════════════
+//  BUILDING EXTERIOR — FACADE
+// ═══════════════════════════════════════════════════
+// Main hospital signboard (large)
+box(14,1.1,0.2,M.signBlue,0,GFY+GFH+0.55,8.1);
+box(13.8,0.15,0.2,M.red,0,GFY+GFH+1.1,8.1);
+box(13.8,0.15,0.2,M.red,0,GFY+GFH,8.1);
+makeLabel('🏥 DR. [YOUR NAME] — AANTARAROG TADNYA','0',GFY+GFH+0.55+0.8,8.2,'#ffffff',42);
+makeLabel('MD GENERAL MEDICINE | PHYSICIAN & DIABETOLOGIST','0',GFY+GFH+0.55+0.4,8.2,'#ffd700',34);
+makeLabel('📞 [MOBILE] | LAKHMAPUR, DINDORI, NASHIK','0',GFY+GFH+0.55,8.2,'#93c5fd',32);
+
+// Building columns (decorative pilasters)
+for(let i=-7;i<=7;i+=7){
+  box(0.4,GFH,0.4,M.lightGray,i,GFY,8);
+  box(0.5,0.2,0.5,M.lightGray,i,GFY+GFH,8);
+}
+
+// Red cross emblem on front
+box(0.5,1.8,0.15,M.red,-7.5,GFY+1.2,8.1);
+box(1.8,0.5,0.15,M.red,-7.5,GFY+1.8,8.1);
+box(0.5,1.8,0.15,M.red,7.5,GFY+1.2,8.1);
+box(1.8,0.5,0.15,M.red,7.5,GFY+1.8,8.1);
+
+// Ayushman Bharat banner (left side)
+box(2,0.5,0.1,new THREE.MeshLambertMaterial({color:0x166534}),-6,GFY+2.5,8.12);
+makeLabel('✅ AYUSHMAN BHARAT','-6',GFY+2.55+0.5,8.2,'#86efac',28);
+
+// ═══════════════════════════════════════════════════
+//  SLAB BETWEEN FLOORS
+// ═══════════════════════════════════════════════════
+box(16,0.28,18,M.floor,0,GFY+GFH,-1);
+
+// ═══════════════════════════════════════════════════
+//  STAIRCASE
+// ═══════════════════════════════════════════════════
+const stairMat=new THREE.MeshLambertMaterial({color:0xb0bec5});
+for(let s=0;s<11;s++){
+  box(1.6,0.25,0.38,stairMat,7,0+s*0.32,-3+s*0.38);
+}
+// Stair railing
+box(0.06,1,0.06,M.metal,7.8,0,-3);
+box(0.06,1.5,0.06,M.metal,7.8,0,1.1);
+box(0.06,0.06,4.4,M.metal,7.8,0.9,-0.9);
+makeLabel('↑ 1ST FLOOR','7.5',1.5,-1.2,'#fbbf24',36);
+
+// ═══════════════════════════════════════════════════
+//  FIRST FLOOR
+// ═══════════════════════════════════════════════════
+const FFY=GFY+GFH+0.28, FFH=3.2;
+
+// First floor slab visible
+box(16,0.06,18,new THREE.MeshLambertMaterial({color:0xd4dde8}),0,FFY,-1);
+
+const firstFloor = new THREE.Group();
+scene.add(firstFloor);
+
+function fbox(w,h,d,mat,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y+h/2,z);
+  m.castShadow=true; m.receiveShadow=true;
+  firstFloor.add(m); return m;
+}
+function fmakeLabel(text,x,y,z,color='#ffffff',size=56){
+  const cv=document.createElement('canvas');
+  cv.width=512; cv.height=90;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='rgba(0,0,0,0.7)';
+  ctx.roundRect(2,2,508,86,10); ctx.fill();
+  ctx.fillStyle=color;
+  ctx.font=`bold ${size}px Arial`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=6;
+  ctx.fillText(text,256,45);
+  const tex=new THREE.CanvasTexture(cv);
+  const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sprite=new THREE.Sprite(mat);
+  sprite.position.set(parseFloat(x),y,z);
+  sprite.scale.set(4,0.7,1);
+  firstFloor.add(sprite); return sprite;
+}
+
+// First floor walls
+fbox(16,0.25,18,M.floor,0,FFY,-1); // ceiling of GF / FF floor
+// Exterior walls
+fbox(16,FFH,0.25,M.wall,0,FFY,8);   // front
+fbox(16,FFH,0.25,M.wall,0,FFY,-10); // back
+fbox(0.25,FFH,18,M.wall,-8,FFY,-1); // left
+fbox(0.25,FFH,18,M.wall,8,FFY,-1);  // right
+
+// Interior partition walls FF
+fbox(0.2,FFH,6,M.wall,2,FFY,-7);    // ward partition
+fbox(10,FFH,0.2,M.wall,-1,FFY,3);   // ward/nursing divider
+fbox(8,FFH,0.2,M.wall,4,FFY,-4);    // back rooms divider
+
+// FF ceiling
+fbox(16,0.12,18,M.ceiling,0,FFY+FFH,-1);
+
+// FF Floor tiles
+for(let xi=-7;xi<8;xi+=2){ for(let zi=-9;zi<8;zi+=2){
+  fbox(1.9,0.02,1.9,tileM,xi+0.5,FFY+0.01,zi+0.5);
+}}
+
+// FF front windows (balcony style)
+const ffGlass=new THREE.MeshLambertMaterial({color:0x93c5fd,transparent:true,opacity:0.35});
+for(let wi=-5;wi<=5;wi+=2.5){
+  const gm=new THREE.Mesh(new THREE.BoxGeometry(2,1.6,0.1),ffGlass);
+  gm.position.set(wi,FFY+FFH*0.55,8);
+  firstFloor.add(gm);
+}
+// Side windows
+for(let wz=-6;wz<=5;wz+=4){
+  const gL=new THREE.Mesh(new THREE.BoxGeometry(0.1,1.4,2),ffGlass);
+  gL.position.set(-8,FFY+1.5,wz); firstFloor.add(gL);
+  const gR=new THREE.Mesh(new THREE.BoxGeometry(0.1,1.4,2),ffGlass);
+  gR.position.set(8,FFY+1.5,wz); firstFloor.add(gR);
+}
+
+// ══ IPD WARD — 6 BEDS ══
+function ipdBed(x,z,label){
+  // Bed frame
+  fbox(1.95,0.45,0.9,new THREE.MeshLambertMaterial({color:0x0c4a6e}),x,FFY,z);
+  fbox(1.95,0.06,0.92,M.white,x,FFY+0.45,z);
+  // Pillow
+  fbox(0.55,0.08,0.42,M.white,x-0.65,FFY+0.51,z);
+  // Blanket
+  fbox(1.2,0.06,0.88,new THREE.MeshLambertMaterial({color:0x1d4ed8}),x+0.2,FFY+0.52,z);
+  // IV stand
+  fbox(0.06,1.9,0.06,M.metal,x+1.1,FFY,z+0.35);
+  // IV bag
+  fbox(0.18,0.28,0.08,new THREE.MeshLambertMaterial({color:0xbae6fd}),x+1.1,FFY+1.85,z+0.35);
+  // Tube
+  fbox(0.02,0.5,0.02,M.lightGray,x+1.1,FFY+1.55,z+0.35);
+  // Bedside table
+  fbox(0.4,0.75,0.4,M.lightGray,x-1.15,FFY,z-0.3);
+  fbox(0.4,0.04,0.4,M.white,x-1.15,FFY+0.75,z-0.3);
+  // Curtain between beds
+  fbox(0.04,1.8,0.92,new THREE.MeshLambertMaterial({color:0xe0f2fe,transparent:true,opacity:0.6}),x+1.05,FFY+0.9,z);
+  // Bed number label
+  if(label) fmakeLabel(label,''+x,FFY+0.7,z-0.55,'#93c5fd',38);
+}
+
+ipdBed(-6,0,'BED 1');  ipdBed(-6,-2.5,'BED 2');
+ipdBed(-3.5,0,'BED 3'); ipdBed(-3.5,-2.5,'BED 4');
+ipdBed(-1,0,'BED 5');   ipdBed(-1,-2.5,'BED 6');
+
+// General Ward label
+fmakeLabel('IPD — GENERAL WARD','-4',FFY+FFH-0.5,-1,'#059669',46);
+fmakeLabel('6 Beds | 24×7 Nursing','-4',FFY+FFH-1.0,-1,'#6ee7b7',32);
+
+// Add IPD lights
+const ipdLight1=new THREE.PointLight(0xfff8e0,0.8,12);
+ipdLight1.position.set(-4,FFY+FFH-0.5,-1); firstFloor.add(ipdLight1);
+const ipdLight2=new THREE.PointLight(0xfff8e0,0.6,8);
+ipdLight2.position.set(-4,FFY+FFH-0.5,5); firstFloor.add(ipdLight2);
+
+// ══ PRIVATE ROOM (semi-private) ══
+fbox(3.8,FFH,0.2,M.wall,5.9,FFY,-1);  // room divider
+fbox(0.2,FFH,4.5,M.wall,5.9,FFY,1.25); // side wall
+// Private bed (larger, better quality)
+fbox(2.1,0.5,0.95,new THREE.MeshLambertMaterial({color:0x1e3a5f}),7,FFY,0.5);
+fbox(2.1,0.06,0.97,M.white,7,FFY+0.5,0.5);
+fbox(0.6,0.1,0.45,M.white,6.05,FFY+0.56,0.5);
+fbox(0.06,2.1,0.06,M.metal,8.08,FFY,0.8);
+fbox(0.18,0.3,0.09,new THREE.MeshLambertMaterial({color:0xbae6fd}),8.08,FFY+2,0.8);
+// Sofa for attendant
+fbox(1.2,0.45,0.6,new THREE.MeshLambertMaterial({color:0x166534}),7,FFY,2.5);
+fbox(1.2,0.5,0.12,new THREE.MeshLambertMaterial({color:0x166534}),7,FFY+0.2,2.82);
+// Small TV
+fbox(0.8,0.5,0.06,M.darkBlue,7,FFY+1.8,-0.3);
+fbox(0.74,0.44,0.02,new THREE.MeshLambertMaterial({color:0x0f172a}),7,FFY+1.8,-0.3);
+// Window
+const privGlass=new THREE.Mesh(new THREE.BoxGeometry(0.1,1.4,1.5),ffGlass);
+privGlass.position.set(8,FFY+1.5,-0.5); firstFloor.add(privGlass);
+fmakeLabel('🏠 PRIVATE ROOM','7',FFY+FFH-0.5,1,'#fbbf24',42);
+
+// ══ NURSING STATION ══
+// Counter
+fbox(5,1.05,0.7,new THREE.MeshLambertMaterial({color:0x7e22ce}),0.5,FFY,5.5);
+fbox(5,0.08,0.85,M.white,0.5,FFY+1.05,5.5);
+// Computer monitor
+fbox(0.45,0.32,0.22,M.blue,-1,FFY+1.06,5.3);
+fbox(0.4,0.28,0.03,new THREE.MeshLambertMaterial({color:0x0f172a}),-1,FFY+1.06,5.3);
+// Patient file rack
+fbox(0.4,1.2,0.2,M.brown,1.8,FFY+0.9,5.3);
+for(let f=0;f<6;f++){
+  fbox(0.35,0.14,0.18,new THREE.MeshLambertMaterial({color:[0xff6b6b,0x74b9ff,0x55efc4,0xfdcb6e,0xa29bfe,0xfd79a8][f]}),1.8,FFY+1+f*0.16,5.3);
+}
+// Medicine trolley
+fbox(0.6,0.9,0.4,M.lightGray,-2,FFY,5.5);
+fbox(0.58,0.04,0.38,M.white,-2,FFY+0.88,5.5);
+// Call bell panel
+fbox(0.5,0.6,0.06,M.darkBlue,0.5,FFY+1.5,5.15);
+// Nurse chair
+fbox(0.5,0.4,0.5,M.purple,1,FFY+0.4,6.3);
+fmakeLabel('🩺 NURSING STATION','0.5',FFY+FFH-0.5,5.5,'#9333ea',44);
+fmakeLabel('24×7 Patient Care','0.5',FFY+FFH-1.0,5.5,'#d8b4fe',30);
+const nLight=new THREE.PointLight(0xfff8e0,0.8,8);
+nLight.position.set(0,FFY+FFH-0.5,5); firstFloor.add(nLight);
+
+// ══ DOCTOR / STAFF REST ROOM ══
+// Bed for on-call doctor
+fbox(1.8,0.45,0.8,new THREE.MeshLambertMaterial({color:0x374151}),6,FFY,-7);
+fbox(1.8,0.06,0.82,M.lightGray,6,FFY+0.45,-7);
+fbox(0.5,0.07,0.38,M.white,5.1,FFY+0.51,-7);
+// Small desk
+fbox(1.2,0.8,0.6,M.brown,6,FFY,-5.2);
+fbox(0.4,0.28,0.22,M.blue,5.7,FFY+0.81,-5.2);
+// Sofa
+fbox(1.8,0.4,0.65,new THREE.MeshLambertMaterial({color:0x1e40af}),3.5,FFY,-7);
+fbox(1.8,0.5,0.12,new THREE.MeshLambertMaterial({color:0x1e40af}),3.5,FFY+0.1,-7.33);
+// Locker
+fbox(0.5,1.8,0.45,M.gray,-0.5,FFY,-8.5);
+fbox(0.5,1.78,0.42,M.lightGray,-0.5,FFY,-8.3);
+fmakeLabel('👨‍⚕️ DOCTOR REST ROOM','4',FFY+FFH-0.5,-7,'#64748b',40);
+fmakeLabel('Staff & On-Call Room','4',FFY+FFH-1.0,-7,'#94a3b8',30);
+const sLight=new THREE.PointLight(0xfff8e0,0.7,10);
+sLight.position.set(4,FFY+FFH-0.5,-6); firstFloor.add(sLight);
+
+// First floor bathroom (attached)
+fbox(0.25,FFH,3,M.wall,-7.9,FFY,-7.5);
+fbox(2,0.55,0.65,M.white,-7,FFY,-9);
+cyl(0.28,0.28,0.15,10,M.white,-7,FFY,-9);
+fmakeLabel('🚿 STAFF BATH','-7.5',FFY+FFH-0.5,-8.5,'#64748b',36);
+
+// ═══════════════════════════════════════════════════
+//  ROOF
+// ═══════════════════════════════════════════════════
+const roofGroup = new THREE.Group();
+scene.add(roofGroup);
+
+function rbox(w,h,d,mat,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y+h/2,z);
+  m.castShadow=true; m.receiveShadow=true;
+  roofGroup.add(m);
+}
+
+// Flat roof slab
+rbox(16.5,0.3,18.5,M.roof,0,FFY+FFH,-1);
+// Parapet walls
+rbox(16.5,0.8,0.25,new THREE.MeshLambertMaterial({color:0x2d4a6e}),0,FFY+FFH+0.3,8.12);
+rbox(16.5,0.8,0.25,new THREE.MeshLambertMaterial({color:0x2d4a6e}),0,FFY+FFH+0.3,-10.12);
+rbox(0.25,0.8,18.5,new THREE.MeshLambertMaterial({color:0x2d4a6e}),-8.12,FFY+FFH+0.3,-1);
+rbox(0.25,0.8,18.5,new THREE.MeshLambertMaterial({color:0x2d4a6e}),8.12,FFY+FFH+0.3,-1);
+
+// Water tanks (2)
+waterTank(-4, FFY+FFH+0.3+0.8, -6);
+waterTank(4, FFY+FFH+0.3+0.8, -6);
+
+// Solar panels
+rbox(4,0.08,2,new THREE.MeshLambertMaterial({color:0x1a237e}),-4,FFY+FFH+0.35,-2,0,-0.2,0);
+rbox(4,0.08,2,new THREE.MeshLambertMaterial({color:0x1a237e}),4,FFY+FFH+0.35,-2,0,-0.2,0);
+makeLabel('☀️ SOLAR PANELS','0',FFY+FFH+1.2,-2,'#fbbf24',36);
+
+// LARGE RED CROSS ON ROOF (very visible from road)
+const crossY=FFY+FFH+0.3+0.8+0.3;
+rbox(0.8,0.2,3.5,M.red,0,crossY,8.05);
+rbox(3.5,0.2,0.8,M.red,0,crossY,8.05);
+// Cross pole
+rbox(0.2,2.5,0.2,M.red,0,FFY+FFH+0.5,8.05);
+
+// Hospital flag
+cyl(0.05,0.05,4,8,M.metal,-7.5,FFY+FFH+0.6,-9.5);
+rbox(1.5,0.8,0.04,M.red,-6.7,FFY+FFH+3.8,-9.5);
+rbox(1.5,0.04,0.04,new THREE.MeshLambertMaterial({color:0xffffff}),-6.7,FFY+FFH+3.8,-9.5);
+
+// ═══════════════════════════════════════════════════
+//  GENERATOR ROOM (outside, back-left)
+// ═══════════════════════════════════════════════════
+box(3,2.2,3,M.wall,-7,0,-11);
+box(2.8,0.1,2.8,M.roof,-7,2.2,-11);
+box(1.5,0.8,1,new THREE.MeshLambertMaterial({color:0x374151}),-7,0.2,-11);
+makeLabel('⚡ GENERATOR','-7',2.5,-11,'#fbbf24',34);
+
+// ═══════════════════════════════════════════════════
+//  INCINERATOR (back-right, medical waste)
+// ═══════════════════════════════════════════════════
+cyl(0.5,0.6,1.5,10,new THREE.MeshLambertMaterial({color:0x7c2d12}),7.5,0,-11);
+cyl(0.15,0.15,1,8,new THREE.MeshLambertMaterial({color:0x374151}),7.5,1.5,-11);
+makeLabel('🔥 WASTE',7.5,2.8,-11,'#f97316',30);
+
+// ══ Overhead label signs INSIDE (hanging type) ══
+makeLabel('➡ OPD','-2',GFY+GFH-0.3,6,'#93c5fd',44);
+makeLabel('➡ PHARMACY','3',GFY+GFH-0.3,6,'#86efac',40);
+makeLabel('↙ USG | LAB','0',GFY+GFH-0.3,1,'#fcd34d',40);
+makeLabel('↑ EMERGENCY EXIT','7.5',GFY+GFH-0.4,1.5,'#fca5a5',36);
+
+// ═══════════════════════════════════════════════════
+//  RAYCASTER ROOM CLICK
+// ═══════════════════════════════════════════════════
+const roomAreas = [
+  {key:'reception',name:'Reception & Registration',desc:'Patient registration, token system, fee collection. Staff: 1 receptionist. Revenue: ₹0 (gateway to all services). Computers, printer, token machine. First impression of your hospital.',tag:'Ground Floor · Front'},
+  {key:'pharmacy',name:'Pharmacy',desc:'D.Pharm licensed pharmacist. 200+ medicines stocked. 30-40% margin. Connected to OPD via hatch. Monthly revenue ₹25,000-60,000.',tag:'Ground Floor · Front'},
+  {key:'waiting',name:'Patient Waiting Area',desc:'12-15 chairs, TV with health content, drinking water cooler, notice board. Separate outdoor benches under shade. Fan + cross-ventilation.',tag:'Ground Floor'},
+  {key:'opd',name:'OPD — Dr. [Your Name] MD Medicine',desc:'Doctor desk, examination table, BP/stethoscope/glucometer, computer. AC, framed certificates visible. 30-65 patients/day. Consultation: ₹100-200.',tag:'Ground Floor · Core Clinical'},
+  {key:'procedure',name:'Procedure / Treatment Room',desc:'2 IV drip beds, dressing table, autoclave, nebulizer, oxygen cylinder, emergency medicines cabinet. Procedures: ₹50-1,500 per case.',tag:'Ground Floor · Clinical'},
+  {key:'usg',name:'USG Ultrasound Room',desc:'PCPNDT registered. Pregnancy + abdominal scans. Dark curtains. 8-15 scans/day. Monthly revenue ₹93,000-2,49,000. Most profitable room.',tag:'Ground Floor · Diagnostics'},
+  {key:'lab',name:'Pathology Lab',desc:'CBC, urine, blood sugar, LFT. Centrifuge, microscope, refrigerator. Partner with Nashik city lab for advanced tests. Revenue ₹22,000-75,000/month.',tag:'Ground Floor · Diagnostics'},
+  {key:'ipd',name:'IPD Ward — 6 Beds',desc:'4 general beds + 1 semi-private + 1 private. 24×7 nursing. Bed charge ₹300-800/day. Dengue/malaria/typhoid admissions during monsoon.',tag:'1st Floor · Inpatient'},
+  {key:'nursing',name:'Nursing Station',desc:'Central hub of 1st floor. Patient files, medicine trolley, call bell panel, computer. Staffed by GNM nurse 24×7.',tag:'1st Floor'},
+  {key:'staff',name:'Doctor Rest Room & Staff Room',desc:'On-call doctor rest bed, sofa, desk. Essential for night emergencies. Being available at 2am builds more trust than any advertisement.',tag:'1st Floor'},
+];
+
+// ═══════════════════════════════════════════════════
+//  CAMERA & CONTROLS
+// ═══════════════════════════════════════════════════
+let mode = 'orbit'; // 'orbit' or 'walk'
+let orbitState = {theta:0.6, phi:0.55, radius:35, tx:0, ty:3, tz:0};
+let walkState = {x:0, y:GFY+1.7, z:6, yaw:Math.PI, pitch:0};
+
+// Orbit
+let isDrag=false, prevMX=0, prevMY=0;
+let targetOrbit = {...orbitState};
+
+canvas.addEventListener('mousedown',e=>{if(mode==='orbit'){isDrag=true;prevMX=e.clientX;prevMY=e.clientY;}});
+window.addEventListener('mouseup',()=>isDrag=false);
+window.addEventListener('mousemove',e=>{
+  if(mode==='orbit'&&isDrag){
+    targetOrbit.theta-=(e.clientX-prevMX)*0.007;
+    targetOrbit.phi=Math.max(0.1,Math.min(Math.PI/2.05,targetOrbit.phi+(e.clientY-prevMY)*0.005));
+    prevMX=e.clientX;prevMY=e.clientY;
+  } else if(mode==='walk'&&document.pointerLockElement===canvas){
+    walkState.yaw-=e.movementX*0.002;
+    walkState.pitch=Math.max(-0.6,Math.min(0.5,walkState.pitch-e.movementY*0.002));
+  }
+});
+canvas.addEventListener('wheel',e=>{
+  if(mode==='orbit') targetOrbit.radius=Math.max(5,Math.min(60,targetOrbit.radius+e.deltaY*0.04));
+});
+
+// Walk keys
+const keys={};
+window.addEventListener('keydown',e=>{keys[e.code]=true;
+  if(e.code==='KeyE'){mode==='orbit'?enterWalk():setOrbit();}
+});
+window.addEventListener('keyup',e=>keys[e.code]=false);
+
+// Pointer lock for walk mode
+canvas.addEventListener('click',e=>{
+  if(mode==='walk'&&document.pointerLockElement!==canvas){
+    canvas.requestPointerLock();
+  } else if(mode==='orbit'){
+    // Room click detection
+    const rect=canvas.getBoundingClientRect();
+    const mx=((e.clientX-rect.left)/rect.width)*2-1;
+    const my=-((e.clientY-rect.top)/rect.height)*2+1;
+    const ray=new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(mx,my),camera);
+    // Check room areas by position proximity
+    const cp=camera.position.clone();
+    const dir=ray.ray.direction.clone();
+    let closest=null,minD=30;
+    roomAreas.forEach(r=>{
+      // Each room has a label sprite — check if ray points near label
+    });
+    // Simpler: show info based on clicked position zone
+    const pt=ray.ray.at(15,new THREE.Vector3());
+    roomAreas.forEach(r=>{
+      const ri=getZone(pt.x,pt.z);
+      if(ri){
+        document.getElementById('iname').textContent=ri.name;
+        document.getElementById('idesc').textContent=ri.desc;
+        document.getElementById('itag').textContent=ri.tag;
+      }
+    });
+  }
+});
+
+function getZone(x,z){
+  if(z>5&&z<9&&x>-8&&x<2) return roomAreas.find(r=>r.key==='reception');
+  if(z>5&&z<9&&x>2&&x<8) return roomAreas.find(r=>r.key==='pharmacy');
+  if(z>3&&z<5&&x>-8&&x<-3) return roomAreas.find(r=>r.key==='waiting');
+  if(z>-3&&z<3&&x>-8&&x<1) return roomAreas.find(r=>r.key==='opd');
+  if(z>-3&&z<3&&x>1&&x<8) return roomAreas.find(r=>r.key==='procedure');
+  if(z>-6&&z<-2&&x>-8&&x<0) return roomAreas.find(r=>r.key==='usg');
+  if(z>-6&&z<-2&&x>0&&x<8) return roomAreas.find(r=>r.key==='lab');
+  return null;
+}
+
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement===canvas){
+    document.getElementById('crosshair').style.display='block';
+    document.getElementById('mode-badge').textContent='WALK MODE — E to exit';
+  } else if(mode==='walk'){
+    setOrbit();
+  }
+});
+
+// Touch support for orbit
+let t0=null;
+canvas.addEventListener('touchstart',e=>{t0={x:e.touches[0].clientX,y:e.touches[0].clientY};});
+canvas.addEventListener('touchmove',e=>{
+  if(!t0||mode!=='orbit') return;
+  targetOrbit.theta-=(e.touches[0].clientX-t0.x)*0.008;
+  targetOrbit.phi=Math.max(0.1,Math.min(Math.PI/2.05,targetOrbit.phi+(e.touches[0].clientY-t0.y)*0.006));
+  t0={x:e.touches[0].clientX,y:e.touches[0].clientY};
+});
+
+// ═══════════════════════════════════════════════════
+//  VIEW PRESETS
+// ═══════════════════════════════════════════════════
+function setOrbit(){
+  mode='orbit';
+  document.getElementById('crosshair').style.display='none';
+  document.getElementById('mode-badge').textContent='ORBIT MODE';
+  if(document.pointerLockElement===canvas) document.exitPointerLock();
+}
+function enterWalk(){
+  mode='walk';
+  walkState={x:0,y:GFY+1.7,z:6,yaw:Math.PI,pitch:0};
+  document.getElementById('mode-badge').textContent='WALK MODE — WASD to move';
+  canvas.requestPointerLock();
+  document.getElementById('lockoverlay').style.display='none';
+}
+function viewFront(){setOrbit();targetOrbit.theta=0;targetOrbit.phi=0.55;targetOrbit.radius=32;}
+function viewTop(){setOrbit();targetOrbit.theta=0;targetOrbit.phi=0.08;targetOrbit.radius=45;}
+function viewInside(){setOrbit();targetOrbit.theta=Math.PI*1.05;targetOrbit.phi=0.45;targetOrbit.radius=22;targetOrbit.ty=GFY+3;}
+let ff1=true;
+function toggle1F(){ff1=!ff1;firstFloor.visible=ff1;roofGroup.visible=ff1;}
+let isNight=false;
+function viewNight(){
+  isNight=!isNight;
+  if(isNight){
+    scene.background=new THREE.Color(0x050b14);
+    scene.fog=new THREE.Fog(0x050b14,20,70);
+    amb.intensity=0.15;sun.intensity=0;fill.intensity=0.1;
+    iLights.forEach(l=>l.intensity*=2.5);
+  } else {
+    scene.background=new THREE.Color(0x87ceeb);
+    scene.fog=new THREE.Fog(0x87ceeb,40,90);
+    amb.intensity=0.5;sun.intensity=1.4;fill.intensity=0.4;
+    iLights.forEach(l=>l.intensity/=2.5);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  WALK COLLISION / MOVEMENT
+// ═══════════════════════════════════════════════════
+const clock=new THREE.Clock();
+function updateWalk(){
+  const dt=Math.min(clock.getDelta(),0.1);
+  const speed=5;
+  const dir=new THREE.Vector3();
+  const fwd=new THREE.Vector3(-Math.sin(walkState.yaw),0,-Math.cos(walkState.yaw));
+  const rgt=new THREE.Vector3(Math.cos(walkState.yaw),0,-Math.sin(walkState.yaw));
+  if(keys['KeyW']||keys['ArrowUp'])   dir.addScaledVector(fwd,speed*dt);
+  if(keys['KeyS']||keys['ArrowDown']) dir.addScaledVector(fwd,-speed*dt);
+  if(keys['KeyA']||keys['ArrowLeft']) dir.addScaledVector(rgt,-speed*dt);
+  if(keys['KeyD']||keys['ArrowRight'])dir.addScaledVector(rgt,speed*dt);
+  walkState.x+=dir.x; walkState.z+=dir.z;
+  // Floor level (rough - simplified, no real collision)
+  walkState.y = GFY+1.7;
+  if(walkState.y<0.3) walkState.y=0.3;
+  // Room detection for info
+  const zone=getZone(walkState.x,walkState.z);
+  const rHUD=document.getElementById('room-hud');
+  if(zone){
+    document.getElementById('rname').textContent=zone.name;
+    document.getElementById('rdesc').textContent=zone.desc;
+    rHUD.style.opacity='1';
+    document.getElementById('iname').textContent=zone.name;
+    document.getElementById('idesc').textContent=zone.desc;
+    document.getElementById('itag').textContent=zone.tag;
+  } else {
+    rHUD.style.opacity='0';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  RENDER LOOP
+// ═══════════════════════════════════════════════════
+function animate(){
+  requestAnimationFrame(animate);
+  if(mode==='orbit'){
+    orbitState.theta+=(targetOrbit.theta-orbitState.theta)*0.09;
+    orbitState.phi  +=(targetOrbit.phi  -orbitState.phi  )*0.09;
+    orbitState.radius+=(targetOrbit.radius-orbitState.radius)*0.09;
+    const r=orbitState.radius;
+    const ph=orbitState.phi;
+    const th=orbitState.theta;
+    camera.position.x=targetOrbit.tx+r*Math.sin(ph)*Math.sin(th);
+    camera.position.y=targetOrbit.ty+r*Math.cos(ph);
+    camera.position.z=targetOrbit.tz+r*Math.sin(ph)*Math.cos(th);
+    camera.lookAt(targetOrbit.tx,targetOrbit.ty,targetOrbit.tz);
+  } else {
+    updateWalk();
+    camera.position.set(walkState.x,walkState.y,walkState.z);
+    const lookDir=new THREE.Vector3(
+      -Math.sin(walkState.yaw)*Math.cos(walkState.pitch),
+      Math.sin(walkState.pitch),
+      -Math.cos(walkState.yaw)*Math.cos(walkState.pitch)
+    );
+    camera.lookAt(camera.position.clone().add(lookDir));
+  }
+  renderer.render(scene,camera);
+}
+
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+clock.start();
+animate();
+
+// Hide overlay after 4s if not dismissed
+setTimeout(()=>{
+  const ov=document.getElementById('lockoverlay');
+  if(ov) ov.style.opacity='0.4';
+},4000);
+</script>
+</body>
+</html>
